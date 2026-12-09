@@ -332,6 +332,32 @@ export default function NavBar({
               );
             })}
           </ul>
+
+          {/* ปุ่ม Login และ Sign Up สำหรับหน้าจอมือถือ */}
+          <div className="mt-3 pt-3 border-t border-cyan-300/25 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                // เพิ่มโค้ดเปิดหน้า/Modal Login ได้ที่นี่
+                setMobileOpen(false);
+              }}
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-cyan-50 bg-linear-to-b from-cyan-500/20 to-sky-900/30 hover:from-cyan-400/30 hover:to-sky-700/35 border border-cyan-300/40 shadow-[inset_0_1px_1px_rgba(165,243,252,0.25)] transition cursor-pointer"
+            >
+              <UserIcon />
+              <span>Login</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                // เพิ่มโค้ดเปิดหน้า/Modal Sign Up ได้ที่นี่
+                setMobileOpen(false);
+              }}
+              className="flex items-center justify-center px-3.5 py-2.5 rounded-xl text-sm font-semibold text-white bg-linear-to-b from-cyan-400/45 to-sky-600/55 hover:from-cyan-300/55 hover:to-sky-500/65 border border-cyan-200/65 shadow-[0_0_14px_rgba(34,211,238,0.28),inset_0_1px_1px_rgba(255,255,255,0.4)] transition cursor-pointer"
+            >
+              Sign Up
+            </button>
+          </div>
         </div>
       )}
     </header>
