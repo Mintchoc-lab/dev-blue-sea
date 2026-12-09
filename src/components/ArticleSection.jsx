@@ -1,57 +1,25 @@
 import { useMemo, useState } from 'react';
-import { Search, Sparkles, ArrowUpRight } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
+import { blogPosts } from '../data/blogPosts';
+import { BlogCard } from './BlogCard';
 
-const categories = ['Highlight', 'Study Plan', 'Aquarium & Art', 'General'];
-
-const sampleArticles = [
-  {
-    id: 1,
-    category: 'Highlight',
-    tag: 'Study & Focus',
-    title: 'จัดตารางอ่านหนังสือแบบชิวๆ แต่เก็บครบทุกหัวข้อ',
-    excerpt:
-      'เทคนิคแบ่งช่วงโฟกัสสั้นๆ สลับกับการพักสายตาดูตู้ปลา ช่วยให้เรียนได้ต่อเนื่องโดยไม่รู้สึกเหนื่อยล้าเกินไป',
-    image:
-      'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=900&q=80',
-    readTime: '4 min read',
-  },
-  {
-    id: 2,
-    category: 'Study Plan',
-    tag: 'Planner',
-    title: 'วางแผนการเรียนรายสัปดาห์สไตล์ Minimal & Calm',
-    excerpt:
-      'วิธีจัดลำดับสิ่งที่ต้องทำในแต่ละวันแบบไม่ยัดเยียด พร้อมเผื่อเวลาว่างสำหรับทบทวนและดูแลตัวเอง',
-    image:
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80',
-    readTime: '5 min read',
-  },
-  {
-    id: 3,
-    category: 'Aquarium & Art',
-    tag: 'Tankfish & UI',
-    title: 'แรงบันดาลใจแต่งตู้ปลา ASCII และแสงสีน้ำเงินลึก',
-    excerpt:
-      'จับคู่โทนสีน้ำทะเล แสงสะท้อนบนผิวน้ำ และตัวอักษร ASCII ให้กลายเป็นพื้นที่พักใจบนหน้าจอ',
-    image:
-      'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=900&q=80',
-    readTime: '3 min read',
-  },
-];
+const categories = ['General', 'Highlight', 'Study Plan', 'Aquarium & Art'];
 
 export function ArticleSection({ lampOn = false }) {
-  const [activeCategory, setActiveCategory] = useState('Highlight');
+  const [activeCategory, setActiveCategory] = useState('General');
   const [searchQuery, setSearchQuery] = useState('');
   const [brokenImages, setBrokenImages] = useState({});
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return sampleArticles.filter((article) => {
+    return blogPosts.filter((article) => {
       const matchesSearch =
         !q ||
         article.title.toLowerCase().includes(q) ||
-        article.excerpt.toLowerCase().includes(q) ||
-        article.tag.toLowerCase().includes(q) ||
+        (article.description && article.description.toLowerCase().includes(q)) ||
+        (article.excerpt && article.excerpt.toLowerCase().includes(q)) ||
+        (article.tag && article.tag.toLowerCase().includes(q)) ||
+        (article.author && article.author.toLowerCase().includes(q)) ||
         article.category.toLowerCase().includes(q);
 
       if (q) return matchesSearch;
@@ -85,11 +53,9 @@ export function ArticleSection({ lampOn = false }) {
               Study &amp; Creative Notes
             </h2>
           </div>
-
-      
         </div>
 
-        {/* แถบ Filter + Search แบบบางใสสไตล์ Frutiger Aero */}
+        {/* แถบ Filter + Search */}
         <div
           className={`rounded-2xl p-3.5 sm:p-4 border backdrop-blur-xl transition-all duration-500 mb-6 ${
             lampOn
@@ -175,73 +141,25 @@ export function ArticleSection({ lampOn = false }) {
           </div>
         </div>
 
-        {/* การ์ดบทความ 3 คอลัมน์ */}
+        {/* การ์ดบทความผ่าน BlogCard */}
         {filteredArticles.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-            {filteredArticles.map((article) => {
-              const showImage = Boolean(article.image) && !brokenImages[article.id];
-
-              return (
-                <article
-                  key={article.id}
-                  className={`group relative overflow-hidden rounded-2xl border backdrop-blur-md transition-all duration-300 flex flex-col justify-between ${
-                    lampOn
-                      ? 'bg-linear-to-b from-cyan-950/45 via-slate-900/45 to-slate-950/65 hover:border-cyan-100/80 border-cyan-200/45 shadow-[0_12px_30px_rgba(2,12,27,0.35),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-1'
-                      : 'bg-linear-to-b from-slate-900/60 to-slate-950/80 hover:bg-slate-900/80 border-slate-500/35 hover:border-cyan-300/45 shadow-[0_10px_24px_rgba(2,12,27,0.5),inset_0_1px_1px_rgba(255,255,255,0.16)] hover:-translate-y-1'
-                  }`}
-                >
-                  <div>
-                    {/* กรอบรูปปกบทความด้านบน */}
-                    <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-cyan-200/20 bg-linear-to-br from-cyan-900/60 via-sky-950/75 to-slate-950">
-                      {showImage ? (
-                        <img
-                          src={article.image}
-                          alt={article.title}
-                          loading="lazy"
-                          onError={() => handleImageError(article.id)}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs font-mono text-cyan-200/65">
-                          &gt;&lt;((((&apos;&gt; Aquarium Note
-                        </div>
-                      )}
-
-                      {/* ไฮไลต์แสงขอบบนสไตล์กระจกใส */}
-                      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/55" />
-                      <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-slate-950/75 via-transparent to-cyan-200/10" />
-
-                      <span className="absolute left-3 top-3 px-2.5 py-0.5 rounded-full bg-slate-950/65 border border-cyan-200/45 text-[11px] text-cyan-100 font-medium backdrop-blur-md">
-                        {article.category}
-                      </span>
-
-                      <span className="absolute right-3 top-3 px-2 py-0.5 rounded-full bg-slate-950/55 border border-white/20 text-[10px] text-cyan-100/85 backdrop-blur-md">
-                        {article.tag}
-                      </span>
-                    </div>
-
-                    {/* เนื้อหาบทความ */}
-                    <div className="p-5 pb-1">
-                      <h3 className="text-base sm:text-lg font-semibold text-white leading-snug mb-2 group-hover:text-cyan-100 transition">
-                        {article.title}
-                      </h3>
-
-                      <p className="text-xs sm:text-sm text-cyan-100/75 leading-relaxed line-clamp-3">
-                        {article.excerpt}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mx-5 mt-4 mb-5 pt-3 border-t border-cyan-200/15 flex items-center justify-between text-xs text-cyan-200/75">
-                    <span>{article.readTime}</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-cyan-100 group-hover:translate-x-0.5 transition-transform">
-                      Read note
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </article>
-              )
-            })}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {filteredArticles.map((article) => (
+              <BlogCard
+                key={article.id}
+                image={article.image}
+                category={article.category}
+                title={article.title}
+                description={article.description || article.excerpt}
+                author={article.author || 'Mintchoc'}
+                date={article.date || '9 Dec 2026'}
+                tag={article.tag}
+                readTime={article.readTime}
+                lampOn={lampOn}
+                showImage={Boolean(article.image) && !brokenImages[article.id]}
+                onImageError={() => handleImageError(article.id)}
+              />
+            ))}
           </div>
         ) : (
           <div className="rounded-2xl border border-cyan-200/25 bg-slate-950/55 p-8 text-center text-sm text-cyan-100/75 backdrop-blur-md">
