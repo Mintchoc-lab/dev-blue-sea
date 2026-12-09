@@ -1,16 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Search, Sparkles } from 'lucide-react';
-import { blogPosts } from '../data/blogPosts'; // ข้อมูลบทความทั้งหมด แยกไว้ที่ src/data/blogPosts.js
-import { BlogCard } from './BlogCard'; // Card แสดงบทความ รับค่าผ่าน Props
+import { blogPosts } from '../data/blogPosts';
+import { BlogCard } from './BlogCard';
 
-// แก้รายชื่อหมวดหมู่ที่จุดเดียว (Desktop และ Mobile จะอัปเดตตามอัตโนมัติ)
-const categories = ['General', 'Highlight', 'Study Plan', 'Aquarium & Art'];
+
+const categories = ['Highlight', 'Study Plan', 'Aquarium & Art', 'General'];
 
 export function ArticleSection({ lampOn = false }) {
-  // 'General' = แสดงทุกบทความเมื่อเปิดหน้าเว็บครั้งแรก
-  const [activeCategory, setActiveCategory] = useState('General');
+
+  const [activeCategory, setActiveCategory] = useState('Highlight');
   const [searchQuery, setSearchQuery] = useState('');
-  // เก็บ id บทความที่โหลดรูปไม่ขึ้น เพื่อสลับไปแสดงภาพสำรอง
   const [brokenImages, setBrokenImages] = useState({});
 
   // ค้นหาจากทุกหมวดก่อนเมื่อมีคำค้นหา; ถ้าไม่มีให้กรองตาม activeCategory
@@ -67,7 +66,7 @@ export function ArticleSection({ lampOn = false }) {
               : 'bg-slate-950/55 border-slate-400/35 shadow-[0_8px_20px_rgba(2,12,27,0.55),inset_0_1px_1px_rgba(255,255,255,0.16)]'
           }`}
         >
-          {/* Desktop: Render ปุ่มหมวดหมู่ด้วย Array.map() */}
+          {/* Desktop: ปุ่มที่ถูกเลือกเด่นเข้ม + disabled; ปุ่มที่ไม่ได้เลือกนุ่มกว่าและสว่างขึ้นเมื่อ Hover */}
           <div className="hidden md:flex items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
               {categories.map((category) => {
@@ -76,11 +75,12 @@ export function ArticleSection({ lampOn = false }) {
                   <button
                     key={category}
                     type="button"
+                    disabled={isActive}
                     onClick={() => setActiveCategory(category)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition ${
                       isActive
-                        ? 'bg-linear-to-b from-cyan-300/35 to-sky-500/20 border-cyan-100/80 text-white shadow-[0_0_16px_rgba(34,211,238,0.35),inset_0_1px_0_rgba(255,255,255,0.65)]'
-                        : 'bg-white/5 hover:bg-cyan-400/15 border-cyan-200/20 text-cyan-100/80 hover:text-white'
+                        ? 'bg-linear-to-b from-cyan-400/55 to-sky-700/65 border-cyan-100/90 text-white shadow-[0_0_18px_rgba(34,211,238,0.45),inset_0_1px_1px_rgba(255,255,255,0.65)] cursor-default'
+                        : 'bg-slate-900/35 hover:bg-cyan-400/25 border-cyan-200/20 hover:border-cyan-200/55 text-cyan-100/65 hover:text-white cursor-pointer'
                     }`}
                   >
                     {category}
@@ -105,7 +105,7 @@ export function ArticleSection({ lampOn = false }) {
             </div>
           </div>
 
-          {/* Mobile: Render ตัวเลือกหมวดหมู่ด้วย Array.map() */}
+          {/* Mobile: อัปเดต activeCategory เมื่อเลือกหมวดหมู่ */}
           <div className="flex flex-col gap-3 md:hidden">
             <div className="relative">
               <label htmlFor="article-search-mobile" className="sr-only">
