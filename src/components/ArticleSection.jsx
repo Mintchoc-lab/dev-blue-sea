@@ -1,23 +1,27 @@
 import { useMemo, useState } from 'react';
 import { Search, Sparkles } from 'lucide-react';
-import { blogPosts } from '../data/blogPosts';
-import { BlogCard } from './BlogCard';
+import { blogPosts } from '../data/blogPosts'; // ข้อมูลบทความทั้งหมด แยกไว้ที่ src/data/blogPosts.js
+import { BlogCard } from './BlogCard'; // Card แสดงบทความ รับค่าผ่าน Props
 
+// แก้รายชื่อหมวดหมู่ที่จุดเดียว (Desktop และ Mobile จะอัปเดตตามอัตโนมัติ)
 const categories = ['General', 'Highlight', 'Study Plan', 'Aquarium & Art'];
 
 export function ArticleSection({ lampOn = false }) {
+  // 'General' = แสดงทุกบทความเมื่อเปิดหน้าเว็บครั้งแรก
   const [activeCategory, setActiveCategory] = useState('General');
   const [searchQuery, setSearchQuery] = useState('');
+  // เก็บ id บทความที่โหลดรูปไม่ขึ้น เพื่อสลับไปแสดงภาพสำรอง
   const [brokenImages, setBrokenImages] = useState({});
 
+  // ค้นหาจากทุกหมวดก่อนเมื่อมีคำค้นหา; ถ้าไม่มีให้กรองตาม activeCategory
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+
     return blogPosts.filter((article) => {
       const matchesSearch =
         !q ||
         article.title.toLowerCase().includes(q) ||
         (article.description && article.description.toLowerCase().includes(q)) ||
-        (article.excerpt && article.excerpt.toLowerCase().includes(q)) ||
         (article.tag && article.tag.toLowerCase().includes(q)) ||
         (article.author && article.author.toLowerCase().includes(q)) ||
         article.category.toLowerCase().includes(q);
@@ -39,7 +43,7 @@ export function ArticleSection({ lampOn = false }) {
       className="w-full py-10 sm:py-12"
     >
       <div className="w-full">
-        {/* ส่วนหัว */}
+        {/* ส่วนหัว Section */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-cyan-200/80 mb-1">
@@ -55,7 +59,7 @@ export function ArticleSection({ lampOn = false }) {
           </div>
         </div>
 
-        {/* แถบ Filter + Search */}
+        {/* แถบ Filter + Search (ปรับธีมตามสถานะไฟฉาย lampOn) */}
         <div
           className={`rounded-2xl p-3.5 sm:p-4 border backdrop-blur-xl transition-all duration-500 mb-6 ${
             lampOn
@@ -63,23 +67,23 @@ export function ArticleSection({ lampOn = false }) {
               : 'bg-slate-950/55 border-slate-400/35 shadow-[0_8px_20px_rgba(2,12,27,0.55),inset_0_1px_1px_rgba(255,255,255,0.16)]'
           }`}
         >
-          {/* Desktop */}
+          {/* Desktop: Render ปุ่มหมวดหมู่ด้วย Array.map() */}
           <div className="hidden md:flex items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
-              {categories.map((cat) => {
-                const isActive = activeCategory === cat;
+              {categories.map((category) => {
+                const isActive = activeCategory === category;
                 return (
                   <button
-                    key={cat}
+                    key={category}
                     type="button"
-                    onClick={() => setActiveCategory(cat)}
+                    onClick={() => setActiveCategory(category)}
                     className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition cursor-pointer ${
                       isActive
                         ? 'bg-linear-to-b from-cyan-300/35 to-sky-500/20 border-cyan-100/80 text-white shadow-[0_0_16px_rgba(34,211,238,0.35),inset_0_1px_0_rgba(255,255,255,0.65)]'
                         : 'bg-white/5 hover:bg-cyan-400/15 border-cyan-200/20 text-cyan-100/80 hover:text-white'
                     }`}
                   >
-                    {cat}
+                    {category}
                   </button>
                 );
               })}
@@ -101,7 +105,7 @@ export function ArticleSection({ lampOn = false }) {
             </div>
           </div>
 
-          {/* Mobile */}
+          {/* Mobile: Render ตัวเลือกหมวดหมู่ด้วย Array.map() */}
           <div className="flex flex-col gap-3 md:hidden">
             <div className="relative">
               <label htmlFor="article-search-mobile" className="sr-only">
@@ -131,9 +135,13 @@ export function ArticleSection({ lampOn = false }) {
                 onChange={(e) => setActiveCategory(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl text-sm text-cyan-50 bg-slate-900/75 border border-cyan-200/30 focus:outline-none focus:border-cyan-200/75 transition"
               >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat} className="bg-slate-900 text-cyan-50">
-                    {cat}
+                {categories.map((category) => (
+                  <option
+                    key={category}
+                    value={category}
+                    className="bg-slate-900 text-cyan-50"
+                  >
+                    {category}
                   </option>
                 ))}
               </select>
@@ -141,23 +149,24 @@ export function ArticleSection({ lampOn = false }) {
           </div>
         </div>
 
-        {/* การ์ดบทความผ่าน BlogCard */}
+        {/* Grid การ์ดบทความ: ปรับจำนวนคอลัมน์บนจอใหญ่ได้ที่ md:grid-cols-2 / lg:grid-cols-3 */}
         {filteredArticles.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {filteredArticles.map((article) => (
+            {/* Render BlogCard ด้วย Array.map() และส่งข้อมูลผ่าน Props */}
+            {filteredArticles.map((post) => (
               <BlogCard
-                key={article.id}
-                image={article.image}
-                category={article.category}
-                title={article.title}
-                description={article.description || article.excerpt}
-                author={article.author || 'Mintchoc'}
-                date={article.date || '9 Dec 2026'}
-                tag={article.tag}
-                readTime={article.readTime}
+                key={post.id}
+                image={post.image}
+                category={post.category}
+                title={post.title}
+                description={post.description}
+                author={post.author}
+                date={post.date}
+                tag={post.tag}
+                readTime={post.readTime}
                 lampOn={lampOn}
-                showImage={Boolean(article.image) && !brokenImages[article.id]}
-                onImageError={() => handleImageError(article.id)}
+                showImage={Boolean(post.image) && !brokenImages[post.id]}
+                onImageError={() => handleImageError(post.id)}
               />
             ))}
           </div>
