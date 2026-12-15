@@ -28,6 +28,10 @@ export function PostDetailPage({ lampOn = false }) {
   const [likesCount, setLikesCount] = useState(321);
   const [commentText, setCommentText] = useState('');
   const [copied, setCopied] = useState(false);
+  const [toastOpen, setToastOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState(
+    'This article has been copied to your clipboard.'
+  );
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [linkCopiedInMenu, setLinkCopiedInMenu] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
@@ -65,6 +69,14 @@ export function PostDetailPage({ lampOn = false }) {
     };
   }, [id]);
 
+  useEffect(() => {
+    if (!toastOpen) return;
+    const timer = setTimeout(() => {
+      setToastOpen(false);
+    }, 2800);
+    return () => clearTimeout(timer);
+  }, [toastOpen]);
+
   const openLoginAlert = (actionText) => {
     setAuthActionLabel(actionText);
     setAuthDialogOpen(true);
@@ -96,6 +108,8 @@ export function PostDetailPage({ lampOn = false }) {
       // fallback เงียบ ๆ กรณีเบราว์เซอร์บล็อก clipboard
     }
     setCopied(true);
+    setToastMessage('This article has been copied to your clipboard.');
+    setToastOpen(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -418,6 +432,33 @@ export function PostDetailPage({ lampOn = false }) {
               </Link>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Toast แจ้งเตือนเมื่อคัดลอกลิงก์บทความ (เลื่อนขึ้นมาอยู่ด้านบนขวาให้เห็นชัด) */}
+      {toastOpen && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-white/95 backdrop-blur-xl text-slate-900 border border-white shadow-[0_14px_34px_rgba(2,12,27,0.35)] ring-1 ring-emerald-500/25 px-4 py-3.5 flex items-start gap-3 transition-all duration-200"
+        >
+          <span className="mt-0.5 w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center shrink-0">
+            <Check className="w-4 h-4" />
+          </span>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-950">
+              Copied!
+            </p>
+            <p className="text-xs text-slate-700 mt-0.5">{toastMessage}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastOpen(false)}
+            aria-label="ปิดการแจ้งเตือน"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
