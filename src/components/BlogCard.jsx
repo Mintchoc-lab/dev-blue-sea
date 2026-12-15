@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 
 export function BlogCard({
+  id,
   image,
   category,
   title,
@@ -13,9 +15,13 @@ export function BlogCard({
   showImage = true,
   onImageError,
 }) {
+  const postPath = id !== undefined && id !== null ? `/posts/${id}` : '/';
+
   return (
-    <article
-      className={`group relative overflow-hidden rounded-2xl border backdrop-blur-md transition-all duration-300 flex flex-col justify-between ${
+    <Link
+      to={postPath}
+      aria-label={`อ่านบทความ: ${title}`}
+      className={`group relative block overflow-hidden rounded-2xl border backdrop-blur-md transition-all duration-300 flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-cyan-300/70 ${
         lampOn
           ? 'bg-linear-to-b from-cyan-950/45 via-slate-900/45 to-slate-950/65 hover:border-cyan-100/80 border-cyan-200/45 shadow-[0_12px_30px_rgba(2,12,27,0.35),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-1'
           : 'bg-linear-to-b from-slate-900/60 to-slate-950/80 hover:bg-slate-900/80 border-slate-500/35 hover:border-cyan-300/45 shadow-[0_10px_24px_rgba(2,12,27,0.5),inset_0_1px_1px_rgba(255,255,255,0.16)] hover:-translate-y-1'
@@ -77,7 +83,7 @@ export function BlogCard({
           <ArrowUpRight className="w-3.5 h-3.5" />
         </span>
       </div>
-    </article>
+    </Link>
   );
 }
 
