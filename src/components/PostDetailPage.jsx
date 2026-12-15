@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import {
   ArrowLeft,
@@ -18,13 +18,14 @@ import {
 } from 'lucide-react';
 import { fetchBlogPostById, formatPostDate } from '../utils/blogHelpers';
 
-export function PostDetailPage({ lampOn = false }) {
+export function PostDetailPage({ lampOn = false, currentUser = null }) {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [post, setPost] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // สถานะจำลองว่าผู้ใช้งาน "ยังไม่ได้ Login" ตามขอบเขต Assignment
-  const isLoggedIn = false;
+  const isLoggedIn = Boolean(currentUser);
   const [likesCount, setLikesCount] = useState(321);
   const [commentText, setCommentText] = useState('');
   const [copied, setCopied] = useState(false);
@@ -78,8 +79,19 @@ export function PostDetailPage({ lampOn = false }) {
   }, [toastOpen]);
 
   const openLoginAlert = (actionText) => {
+    if (isLoggedIn) return;
     setAuthActionLabel(actionText);
     setAuthDialogOpen(true);
+  };
+
+  const handleGoToSignUp = () => {
+    setAuthDialogOpen(false);
+    navigate('/signup', { state: { from: location.pathname } });
+  };
+
+  const handleGoToLogin = () => {
+    setAuthDialogOpen(false);
+    navigate('/login', { state: { from: location.pathname } });
   };
 
   const handleLikeClick = () => {
@@ -463,7 +475,7 @@ export function PostDetailPage({ lampOn = false }) {
       )}
 
       {/* Alert Dialog แจ้งให้ Login ก่อน เมื่อยังไม่ได้เข้าสู่ระบบ */}
-      {authDialogOpen && (
+      {!isLoggedIn && authDialogOpen && (
         <div
           role="dialog"
           aria-modal="true"
@@ -496,7 +508,7 @@ export function PostDetailPage({ lampOn = false }) {
 
             <button
               type="button"
-              onClick={() => setAuthDialogOpen(false)}
+              onClick={handleGoToSignUp}
               className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
             >
               Create account
@@ -506,7 +518,7 @@ export function PostDetailPage({ lampOn = false }) {
               Already have an account?{' '}
               <button
                 type="button"
-                onClick={() => setAuthDialogOpen(false)}
+                onClick={handleGoToLogin}
                 className="font-semibold text-slate-900 underline underline-offset-2 cursor-pointer"
               >
                 Log in

@@ -5,6 +5,8 @@ import AquariumFrame from './components/AquariumFrame';
 import HeroSection from './components/HeroSection';
 import ArticleSection from './components/ArticleSection';
 import PostDetailPage from './components/PostDetailPage';
+import SignUpPage from './pages/SignUpPage';
+import LoginPage from './pages/LoginPage';
 import TankfishSection from './components/TankfishSection';
 import AboutSection from './components/AboutSection';
 import GallerySection from './components/GallerySection';
@@ -52,6 +54,14 @@ export default function App() {
             <Route
               path="/posts/:id"
               element={<PostDetailPage lampOn={lampOn} />}
+            />
+            <Route
+              path="/signup"
+              element={<SignUpPage lampOn={lampOn} />}
+            />
+            <Route
+              path="/login"
+              element={<LoginPage lampOn={lampOn} />}
             />
             <Route
               path="*"
