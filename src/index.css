@@ -1,19 +1,171 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --font-sans: 'Plus Jakarta Sans', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
+.liquid-glass-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 80% at 15% 0%,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(224, 242, 254, 0.42) 45%,
+      rgba(255, 255, 255, 0.58) 100%
+    );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 24px 60px rgba(2, 12, 27, 0.45),
+    0 8px 24px rgba(34, 211, 238, 0.14),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 1px 0 1px rgba(255, 255, 255, 0.65),
+    inset 0 -1.5px 2px rgba(125, 211, 252, 0.35);
+}
 
-  body {
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    letter-spacing: -0.01em;
-  }
+.liquid-glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    65% 45% at 82% 12%,
+    rgba(165, 243, 252, 0.34),
+    transparent 70%
+  );
+  z-index: 0;
+}
 
-  code, pre, .font-mono {
-    font-family: var(--font-mono);
+.liquid-glass-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.liquid-glass-card--lit {
+  background:
+    radial-gradient(
+      120% 80% at 15% 0%,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(207, 250, 254, 0.52) 48%,
+      rgba(240, 249, 255, 0.68) 100%
+    );
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 26px 64px rgba(6, 182, 212, 0.28),
+    0 12px 32px rgba(2, 12, 27, 0.35),
+    inset 0 2px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2.5px rgba(103, 232, 249, 0.45);
+}
+
+.liquid-glass-panel {
+  position: relative;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(240, 249, 255, 0.62) 100%
+  );
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.22),
+    0 10px 24px rgba(2, 12, 27, 0.1);
+}
+
+.liquid-pill {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(224, 242, 254, 0.64) 100%
+  );
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 18px rgba(2, 12, 27, 0.18);
+}
+
+.markdown {
+  color: #1e293b;
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
+@media (min-width: 1024px) {
+  .markdown {
+    font-size: 1.125rem;
+    line-height: 1.95;
   }
+}
+
+.markdown h2 {
+  color: #0f172a;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-top: 1.5rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(14, 116, 144, 0.18);
+}
+
+@media (min-width: 1024px) {
+  .markdown h2 {
+    font-size: 1.35rem;
+  }
+}
+
+.markdown h2:first-child,
+.markdown p:first-child {
+  margin-top: 0;
+}
+
+.markdown p {
+  margin-bottom: 1.05rem;
+}
+
+.markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 1.35rem;
+  margin-bottom: 1.05rem;
+}
+
+.markdown ul {
+  list-style-type: disc;
+}
+
+.markdown ol {
+  list-style-type: decimal;
+}
+
+.markdown li {
+  margin-bottom: 0.4rem;
+}
+
+.markdown strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875em;
+  background-color: rgba(14, 116, 144, 0.12);
+  color: #0e7490;
+  padding: 0.12rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(14, 116, 144, 0.22);
+}
+
+.markdown blockquote {
+  border-left: 3px solid #0284c7;
+  background-color: rgba(2, 132, 199, 0.08);
+  padding: 0.7rem 0.95rem;
+  border-radius: 0 0.65rem 0.65rem 0;
+  color: #0f172a;
+  margin: 1.1rem 0;
 }
