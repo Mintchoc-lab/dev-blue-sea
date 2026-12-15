@@ -1,7 +1,5 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'https://blog-post-project-api.vercel.app';
-
 export function formatPostDate(isoDateString) {
   if (!isoDateString) return '';
   const date = new Date(isoDateString);
@@ -19,17 +17,40 @@ export async function fetchBlogPosts({
   limit = 6,
   category = 'Highlight',
   keyword = '',
-}) {
-  const categoryParam = category === 'Highlight' ? '' : category;
+} = {}) {
+  const response = await axios.get('/posts.json');
+  const allPosts = Array.isArray(response.data) ? response.data : [];
 
-  const response = await axios.get(`${API_BASE_URL}/posts`, {
-    params: {
-      page,
-      limit,
-      ...(categoryParam ? { category: categoryParam } : {}),
-      ...(keyword.trim() ? { keyword: keyword.trim() } : {}),
-    },
+  const trimmedKeyword = keyword.trim().toLowerCase();
+  const filteredPosts = allPosts.filter((post) => {
+    const matchCategory =
+      !category || category === 'Highlight' || post.category === category;
+
+    const matchKeyword =
+      !trimmedKeyword ||
+      post.title?.toLowerCase().includes(trimmedKeyword) ||
+      post.description?.toLowerCase().includes(trimmedKeyword);
+
+    return matchCategory && matchKeyword;
   });
 
-  return response.data;
+  const totalItems = filteredPosts.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIndex = (safePage - 1) * limit;
+  const posts = filteredPosts.slice(startIndex, startIndex + limit);
+
+  return {
+    posts,
+    totalPages,
+    currentPage: safePage,
+    totalItems,
+  };
+}
+
+export async function fetchBlogPostById(postId) {
+  const response = await axios.get('/posts.json');
+  const allPosts = Array.isArray(response.data) ? response.data : [];
+
+  return allPosts.find((post) => String(post.id) === String(postId)) || null;
 }

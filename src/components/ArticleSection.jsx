@@ -1,78 +1,43 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Database, NotebookPen, Search, Sparkles } from 'lucide-react';
-import { blogPosts } from '../data/blogPosts';
+import { useEffect, useState } from 'react';
+import { Search, Sparkles } from 'lucide-react';
 import { BlogCard } from './BlogCard';
 import { fetchBlogPosts, formatPostDate } from '../utils/blogHelpers';
 
 const categories = ['Highlight', 'Study Plan', 'Aquarium & Art', 'General'];
 
 export function ArticleSection({ lampOn = false }) {
-  const [sourceMode, setSourceMode] = useState('local');
   const [activeCategory, setActiveCategory] = useState('Highlight');
   const [searchQuery, setSearchQuery] = useState('');
   const [brokenImages, setBrokenImages] = useState({});
 
-  const [apiPosts, setApiPosts] = useState([]);
+  const [posts, setPosts] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
 
-  // ค้นหาจากทุกหมวดก่อนเมื่อมีคำค้นหา; ถ้าไม่มีให้กรองตาม activeCategory (โหมด My Notes)
-  const filteredArticles = useMemo(() => {
-    if (sourceMode !== 'local') return [];
-    const q = searchQuery.trim().toLowerCase();
-
-    return blogPosts.filter((article) => {
-      const matchesSearch =
-        !q ||
-        article.title.toLowerCase().includes(q) ||
-        (article.description && article.description.toLowerCase().includes(q)) ||
-        (article.tag && article.tag.toLowerCase().includes(q)) ||
-        (article.author && article.author.toLowerCase().includes(q)) ||
-        article.category.toLowerCase().includes(q);
-
-      if (q) return matchesSearch;
-      if (activeCategory === 'General') return true;
-      return article.category === activeCategory;
-    });
-  }, [sourceMode, activeCategory, searchQuery]);
-
-  // ดึงข้อมูลจาก API เมื่ออยู่ในโหมด API Feed
   useEffect(() => {
-    if (sourceMode !== 'api') return;
-
     let isCancelled = false;
 
     const loadPosts = async () => {
       setIsLoading(true);
       try {
-        const apiCategory =
-          activeCategory === 'Highlight' || activeCategory === 'General'
-            ? 'Highlight'
-            : activeCategory;
-
         const data = await fetchBlogPosts({
           page,
           limit: 6,
-          category: apiCategory,
+          category: activeCategory,
           keyword: searchQuery,
         });
 
         if (isCancelled) return;
 
         const incomingPosts = Array.isArray(data?.posts) ? data.posts : [];
-        setApiPosts((prevPosts) => {
+        setPosts((prevPosts) => {
           if (page === 1) return incomingPosts;
 
           const existingIds = new Set(prevPosts.map((post) => post.id));
-          const existingSignatures = new Set(
-            prevPosts.map((post) => `${post.title}__${post.image}`)
+          const uniqueNewPosts = incomingPosts.filter(
+            (post) => !existingIds.has(post.id)
           );
-
-          const uniqueNewPosts = incomingPosts.filter((post) => {
-            const signature = `${post.title}__${post.image}`;
-            return !existingIds.has(post.id) && !existingSignatures.has(signature);
-          });
 
           return [...prevPosts, ...uniqueNewPosts];
         });
@@ -98,37 +63,21 @@ export function ArticleSection({ lampOn = false }) {
     return () => {
       isCancelled = true;
     };
-  }, [sourceMode, page, activeCategory, searchQuery]);
-
-  const handleModeChange = (newMode) => {
-    if (newMode === sourceMode) return;
-    setSourceMode(newMode);
-    setActiveCategory('Highlight');
-    setSearchQuery('');
-    if (newMode === 'api') {
-      setApiPosts([]);
-      setPage(1);
-      setHasMore(true);
-    }
-  };
+  }, [page, activeCategory, searchQuery]);
 
   const handleCategoryChange = (newCategory) => {
     if (newCategory === activeCategory) return;
     setActiveCategory(newCategory);
-    if (sourceMode === 'api') {
-      setApiPosts([]);
-      setPage(1);
-      setHasMore(true);
-    }
+    setPosts([]);
+    setPage(1);
+    setHasMore(true);
   };
 
   const handleSearchChange = (value) => {
     setSearchQuery(value);
-    if (sourceMode === 'api') {
-      setApiPosts([]);
-      setPage(1);
-      setHasMore(true);
-    }
+    setPosts([]);
+    setPage(1);
+    setHasMore(true);
   };
 
   const handleLoadMore = () => {
@@ -140,9 +89,6 @@ export function ArticleSection({ lampOn = false }) {
   const handleImageError = (key) => {
     setBrokenImages((prev) => ({ ...prev, [key]: true }));
   };
-
-  const displayedArticles =
-    sourceMode === 'local' ? filteredArticles : apiPosts;
 
   return (
     <section
@@ -165,41 +111,9 @@ export function ArticleSection({ lampOn = false }) {
               Study &amp; Creative Notes
             </h2>
           </div>
-
-          {/* สวิตช์สลับโหมด My Notes / API Feed */}
-          <div
-            role="group"
-            aria-label="แหล่งข้อมูลบทความ"
-            className="inline-flex self-start sm:self-auto items-center gap-1 p-1 rounded-full bg-slate-950/60 border border-cyan-200/30 backdrop-blur-md"
-          >
-            <button
-              type="button"
-              onClick={() => handleModeChange('local')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
-                sourceMode === 'local'
-                  ? 'bg-linear-to-b from-cyan-400/55 to-sky-700/65 text-white border border-cyan-100/80 shadow-[0_0_14px_rgba(34,211,238,0.4)]'
-                  : 'text-cyan-100/65 hover:text-white border border-transparent'
-              }`}
-            >
-              <NotebookPen className="w-3.5 h-3.5" />
-              <span>My Notes</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeChange('api')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
-                sourceMode === 'api'
-                  ? 'bg-linear-to-b from-cyan-400/55 to-sky-700/65 text-white border border-cyan-100/80 shadow-[0_0_14px_rgba(34,211,238,0.4)]'
-                  : 'text-cyan-100/65 hover:text-white border border-transparent'
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>API Feed</span>
-            </button>
-          </div>
         </div>
 
-        {/* แถบ Filter + Search (ปรับธีมตามสถานะไฟฉาย lampOn) */}
+        {/* แถบ Filter + Search */}
         <div
           className={`rounded-2xl p-3.5 sm:p-4 border backdrop-blur-xl transition-all duration-500 mb-6 ${
             lampOn
@@ -207,7 +121,7 @@ export function ArticleSection({ lampOn = false }) {
               : 'bg-slate-950/55 border-slate-400/35 shadow-[0_8px_20px_rgba(2,12,27,0.55),inset_0_1px_1px_rgba(255,255,255,0.16)]'
           }`}
         >
-          {/* Desktop: ปุ่มที่ถูกเลือกเด่นเข้ม + disabled; ปุ่มที่ไม่ได้เลือกนุ่มกว่าและสว่างขึ้นเมื่อ Hover */}
+          {/* Desktop */}
           <div className="hidden md:flex items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
               {categories.map((category) => {
@@ -246,7 +160,7 @@ export function ArticleSection({ lampOn = false }) {
             </div>
           </div>
 
-          {/* Mobile: อัปเดต activeCategory เมื่อเลือกหมวดหมู่ */}
+          {/* Mobile */}
           <div className="flex flex-col gap-3 md:hidden">
             <div className="relative">
               <label htmlFor="article-search-mobile" className="sr-only">
@@ -290,29 +204,26 @@ export function ArticleSection({ lampOn = false }) {
           </div>
         </div>
 
-        {/* Grid การ์ดบทความ: ปรับจำนวนคอลัมน์บนจอใหญ่ได้ที่ md:grid-cols-2 / lg:grid-cols-3 */}
-        {sourceMode === 'api' && isLoading && displayedArticles.length === 0 ? (
+        {/* Grid การ์ดบทความ */}
+        {isLoading && posts.length === 0 ? (
           <div className="rounded-2xl border border-cyan-200/25 bg-slate-950/55 p-10 text-center text-sm text-cyan-100/80 backdrop-blur-md">
             Loading...
           </div>
-        ) : displayedArticles.length > 0 ? (
+        ) : posts.length > 0 ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {/* Render BlogCard ด้วย Array.map() และส่งข้อมูลผ่าน Props */}
-              {displayedArticles.map((post) => {
-                const cardKey = `${sourceMode}-${post.id}`;
-                const formattedDate =
-                  sourceMode === 'api' ? formatPostDate(post.date) : post.date;
-
+              {posts.map((post) => {
+                const cardKey = `post-${post.id}`;
                 return (
                   <BlogCard
                     key={cardKey}
+                    id={post.id}
                     image={post.image}
                     category={post.category}
                     title={post.title}
                     description={post.description}
                     author={post.author}
-                    date={formattedDate}
+                    date={formatPostDate(post.date)}
                     tag={post.tag}
                     readTime={post.readTime}
                     lampOn={lampOn}
@@ -323,7 +234,7 @@ export function ArticleSection({ lampOn = false }) {
               })}
             </div>
 
-            {sourceMode === 'api' && hasMore && (
+            {hasMore && (
               <div className="text-center mt-8">
                 <button
                   type="button"

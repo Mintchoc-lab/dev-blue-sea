@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import AquariumFrame from './components/AquariumFrame';
 import HeroSection from './components/HeroSection';
 import ArticleSection from './components/ArticleSection';
+import PostDetailPage from './components/PostDetailPage';
 import TankfishSection from './components/TankfishSection';
 import AboutSection from './components/AboutSection';
 import GallerySection from './components/GallerySection';
@@ -19,10 +21,13 @@ export default function App() {
   // สถานะหน้า/มุมมองปัจจุบัน ('home' | 'blog' | 'tankfish' | 'about' | 'gallery')
   const [activeView, setActiveView] = useState(VIEWS.HOME);
 
+  const navigate = useNavigate();
+
   // ฟังก์ชันกลางสำหรับเปลี่ยนหน้า/มุมมองให้ NavBar และ Footer เรียกใช้ร่วมกัน
   const handleNavigate = (view) => {
     if (isValidView(view)) {
       setActiveView(view);
+      navigate('/');
     }
   };
 
@@ -43,27 +48,49 @@ export default function App() {
 
         {/* วาง <AsciiOceanScene> ไว้ข้างใน <AquariumFrame> เพื่อให้อยู่เฉพาะในกรอบกระจก */}
         <AquariumFrame lampOn={lampOn}>
-          {activeView !== VIEWS.BLOG && (
-            <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-2xl">
-              <AsciiOceanScene lampOn={lampOn} className="pointer-events-none" />
-            </div>
-          )}
-
-          {/* สลับเนื้อหาตาม activeView: หน้า blog, tankfish, about, gallery หรือ home */}
-          {activeView === VIEWS.BLOG ? (
-            <ArticleSection
-              lampOn={lampOn}
-              onBackHome={() => handleNavigate(VIEWS.HOME)}
+          <Routes>
+            <Route
+              path="/posts/:id"
+              element={<PostDetailPage lampOn={lampOn} />}
             />
-          ) : activeView === VIEWS.TANKFISH ? (
-            <TankfishSection onBackHome={() => handleNavigate(VIEWS.HOME)} />
-          ) : activeView === VIEWS.ABOUT ? (
-            <AboutSection onBackHome={() => handleNavigate(VIEWS.HOME)} />
-          ) : activeView === VIEWS.GALLERY ? (
-            <GallerySection onBackHome={() => handleNavigate(VIEWS.HOME)} />
-          ) : (
-            <HeroSection onNavigate={handleNavigate} />
-          )}
+            <Route
+              path="*"
+              element={
+                <>
+                  {activeView !== VIEWS.BLOG && (
+                    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-2xl">
+                      <AsciiOceanScene
+                        lampOn={lampOn}
+                        className="pointer-events-none"
+                      />
+                    </div>
+                  )}
+
+                  {/* สลับเนื้อหาตาม activeView: หน้า blog, tankfish, about, gallery หรือ home */}
+                  {activeView === VIEWS.BLOG ? (
+                    <ArticleSection
+                      lampOn={lampOn}
+                      onBackHome={() => handleNavigate(VIEWS.HOME)}
+                    />
+                  ) : activeView === VIEWS.TANKFISH ? (
+                    <TankfishSection
+                      onBackHome={() => handleNavigate(VIEWS.HOME)}
+                    />
+                  ) : activeView === VIEWS.ABOUT ? (
+                    <AboutSection
+                      onBackHome={() => handleNavigate(VIEWS.HOME)}
+                    />
+                  ) : activeView === VIEWS.GALLERY ? (
+                    <GallerySection
+                      onBackHome={() => handleNavigate(VIEWS.HOME)}
+                    />
+                  ) : (
+                    <HeroSection onNavigate={handleNavigate} />
+                  )}
+                </>
+              }
+            />
+          </Routes>
         </AquariumFrame>
 
         <DiverFlashlight lampOn={lampOn} />
