@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 // ไอคอนรูปบ้านสำหรับเมนู Home
 function HomeIcon() {
@@ -11,11 +12,20 @@ function HomeIcon() {
 }
 
 // ไอคอนแว่นขยายสำหรับปุ่มค้นหา
-function SearchIcon() {
+function SearchIcon({ className = 'w-4 h-4 text-cyan-100' }) {
   return (
-    <svg className="w-4 h-4 text-cyan-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="11" cy="11" r="7" />
       <path d="M21 21l-4.35-4.35" />
+    </svg>
+  );
+}
+
+// ไอคอนกากบาทสำหรับล้างคำค้นหาหรือปิดช่องค้นหา
+function CloseSearchIcon({ className = 'w-3.5 h-3.5 text-cyan-100' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 6L6 18M6 6l12 12" />
     </svg>
   );
 }
@@ -124,7 +134,23 @@ function MenuIcon({ open }) {
   );
 }
 
-// Component แถบนำทางหลักของเว็บ จัดการเมนู ลิงก์เปลี่ยนหน้า และสวิตช์เปิด-ปิดไฟ
+// สไตล์ Liquid Glass สีขาวขุ่นสำหรับกล่องผลลัพธ์ค้นหา
+const liquidGlassDropdownStyle = {
+  backgroundColor: 'rgba(255, 255, 255, 0.94)',
+  backdropFilter: 'blur(24px) saturate(160%)',
+  WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+  border: '1px solid rgba(255, 255, 255, 0.98)',
+  boxShadow:
+    '0 22px 50px rgba(2, 12, 27, 0.42), 0 0 24px rgba(255, 255, 255, 0.35), inset 0 1px 1px rgba(255, 255, 255, 1)',
+  color: '#0f172a',
+};
+
+const liquidGlassItemStyle = {
+  backgroundColor: 'rgba(255, 255, 255, 0.72)',
+  border: '1px solid rgba(226, 232, 240, 0.9)',
+};
+
+// Component แถบนำทางหลักของเว็บ จัดการเมนู ลิงก์เปลี่ยนหน้า ค้นหาบทความ และสวิตช์เปิด-ปิดไฟ
 export default function NavBar({
   lampOn = true,
   setLampOn = () => {},
@@ -132,11 +158,113 @@ export default function NavBar({
   onNavigate,
   setActiveView,
 }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const searchWrapperRef = useRef(null);
+  const searchInputRef = useRef(null);
+
   const [activeMenu, setActiveMenu] = useState('Home');
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // ส่งคำสั่งเปลี่ยนหน้าไปยัง callback ที่ Component แม่ส่งมา
+  // State สำหรับฟีเจอร์ Search-to-Navigation (Requirement #2)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [posts, setPosts] = useState([]);
+  const [isLoadingPosts, setIsLoadingPosts] = useState(false);
+
+  // ดึงข้อมูลบทความจาก /posts.json เพื่อใช้ค้นหาข้ามทุกบทความ
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadPosts = async () => {
+      setIsLoadingPosts(true);
+      try {
+        const response = await fetch('/posts.json');
+        if (!response.ok) return;
+        const data = await response.json();
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.posts)
+          ? data.posts
+          : [];
+        if (!isCancelled) {
+          setPosts(list);
+        }
+      } catch (error) {
+        console.error('Error loading posts for search:', error);
+      } finally {
+        if (!isCancelled) {
+          setIsLoadingPosts(false);
+        }
+      }
+    };
+
+    loadPosts();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  // โฟกัสช่องค้นหาอัตโนมัติเมื่อเปิดแถบค้นหา
+  useEffect(() => {
+    if (searchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchOpen]);
+
+  // ปิดกล่องผลลัพธ์เมื่อคลิกนอกบริเวณช่องค้นหา
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (
+        searchWrapperRef.current &&
+        !searchWrapperRef.current.contains(e.target)
+      ) {
+        setSearchOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // กรองบทความจาก title, description/excerpt, content, category และ tag
+  const matchedPosts = useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase();
+    if (!keyword) return [];
+
+    return posts.filter((post) => {
+      const title = String(post?.title || '').toLowerCase();
+      const description = String(
+        post?.description || post?.excerpt || ''
+      ).toLowerCase();
+      const content = String(post?.content || '').toLowerCase();
+      const category = String(post?.category || '').toLowerCase();
+      const tag = String(post?.tag || '').toLowerCase();
+
+      return (
+        title.includes(keyword) ||
+        description.includes(keyword) ||
+        content.includes(keyword) ||
+        category.includes(keyword) ||
+        tag.includes(keyword)
+      );
+    });
+  }, [posts, searchQuery]);
+
+  // พาไปยังหน้าบทความที่เลือก (`/posts/:id`) แล้วรีเซ็ตช่องค้นหา
+  const handleSelectPost = (postId) => {
+    setSearchQuery('');
+    setSearchOpen(false);
+    setMobileOpen(false);
+    navigate(`/posts/${postId}`);
+  };
+
+  // ส่งคำสั่งเปลี่ยนหน้าไปยัง callback ที่ Component แม่ส่งมา (และกลับไป '/' หากอยู่หน้าบทความ)
   const navigateTo = (view) => {
+    if (location.pathname !== '/') {
+      navigate('/');
+    }
     if (typeof onNavigate === 'function') {
       onNavigate(view);
     }
@@ -178,9 +306,11 @@ export default function NavBar({
     navigateTo('home');
   };
 
+  const hasKeyword = searchQuery.trim().length > 0;
+
   return (
     <header className="relative z-30 w-full">
-      <nav className="relative overflow-hidden w-full grid grid-cols-[auto_1fr_auto] lg:flex lg:items-center lg:justify-between items-center gap-2 px-4 sm:px-6 lg:px-8 py-2.5 bg-linear-to-b from-[#0b2f4a]/90 via-[#072136]/85 to-[#041424]/95 backdrop-blur-xl border-b border-cyan-300/35 shadow-[0_8px_28px_rgba(2,12,27,0.85),0_0_24px_rgba(34,211,238,0.18),inset_0_1px_1px_rgba(165,243,252,0.28)]">
+      <nav className="relative overflow-visible w-full grid grid-cols-[auto_1fr_auto] lg:flex lg:items-center lg:justify-between items-center gap-2 px-4 sm:px-6 lg:px-8 py-2.5 bg-linear-to-b from-[#0b2f4a]/90 via-[#072136]/85 to-[#041424]/95 backdrop-blur-xl border-b border-cyan-300/35 shadow-[0_8px_28px_rgba(2,12,27,0.85),0_0_24px_rgba(34,211,238,0.18),inset_0_1px_1px_rgba(165,243,252,0.28)]">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-cyan-200/15 via-sky-300/5 to-transparent"
@@ -235,13 +365,115 @@ export default function NavBar({
 
         {/* ปุ่มฝั่งขวา: ค้นหา, Login, Sign Up, สวิตช์ไฟ และปุ่มเมนูมือถือ */}
         <div className="relative z-10 flex items-center justify-end gap-2 sm:gap-2.5 md:gap-3 shrink-0">
-          <button
-            type="button"
-            aria-label="Search"
-            className="hidden sm:inline-flex p-2 rounded-full bg-cyan-950/50 hover:bg-cyan-400/20 border border-cyan-300/35 shadow-[inset_0_1px_1px_rgba(165,243,252,0.25)] transition cursor-pointer"
-          >
-            <SearchIcon />
-          </button>
+          {/* ช่องค้นหาบทความและพาไปหน้า View Post Page */}
+          <div ref={searchWrapperRef} className="relative hidden sm:flex items-center">
+            {searchOpen ? (
+              <div
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  border: '1px solid rgba(255, 255, 255, 0.98)',
+                  color: '#0f172a',
+                }}
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full shadow-lg"
+              >
+                <SearchIcon className="w-4 h-4 text-sky-700 shrink-0" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setSearchOpen(false);
+                    } else if (e.key === 'Enter' && matchedPosts.length > 0) {
+                      e.preventDefault();
+                      handleSelectPost(matchedPosts[0].id);
+                    }
+                  }}
+                  placeholder="ค้นหาบทความ..."
+                  aria-label="ค้นหาบทความ"
+                  style={{ color: '#0f172a' }}
+                  className="w-44 md:w-56 bg-transparent text-xs sm:text-sm font-medium placeholder:text-slate-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (searchQuery) {
+                      setSearchQuery('');
+                      searchInputRef.current?.focus();
+                    } else {
+                      setSearchOpen(false);
+                    }
+                  }}
+                  aria-label="ล้างคำค้นหาหรือปิดช่องค้นหา"
+                  className="p-0.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-200/80 transition cursor-pointer"
+                >
+                  <CloseSearchIcon className="w-3.5 h-3.5 text-slate-600" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search"
+                title="ค้นหาบทความ"
+                className="inline-flex p-2 rounded-full bg-cyan-950/50 hover:bg-cyan-400/20 border border-cyan-300/35 shadow-[inset_0_1px_1px_rgba(165,243,252,0.25)] transition cursor-pointer"
+              >
+                <SearchIcon />
+              </button>
+            )}
+
+            {/* รายการผลลัพธ์การค้นหาสีขาวขุ่น Liquid Glass แบบกว้าง */}
+            {searchOpen && hasKeyword && (
+              <div
+                role="listbox"
+                aria-label="ผลการค้นหาบทความ"
+                style={liquidGlassDropdownStyle}
+                className="absolute right-0 top-full mt-2.5 w-[24rem] sm:w-[32rem] md:w-[38rem] max-w-[92vw] max-h-[26rem] overflow-y-auto rounded-3xl p-3 z-50 text-left"
+              >
+                {isLoadingPosts ? (
+                  <p className="px-4 py-3 text-xs sm:text-sm font-medium text-slate-700">
+                    กำลังค้นหาบทความ...
+                  </p>
+                ) : matchedPosts.length === 0 ? (
+                  <p className="px-4 py-3 text-xs sm:text-sm font-medium text-slate-700">
+                    ไม่พบบทความที่ตรงกับ &ldquo;{searchQuery.trim()}&rdquo;
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {matchedPosts.map((post) => (
+                      <li key={post.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectPost(post.id)}
+                          style={liquidGlassItemStyle}
+                          className="w-full px-4 py-3 rounded-2xl text-left hover:bg-sky-50/95 hover:border-sky-300 transition cursor-pointer flex flex-col gap-1"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="text-sm font-bold text-slate-950 leading-snug">
+                              {post.title}
+                            </span>
+                            {post.category && (
+                              <span className="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-900 border border-sky-200">
+                                {post.category}
+                              </span>
+                            )}
+                          </div>
+                          {(post.description || post.excerpt || post.content) && (
+                            <p className="text-xs text-slate-700 line-clamp-2 leading-relaxed">
+                              {post.description || post.excerpt || post.content}
+                            </p>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="hidden sm:flex items-center gap-2">
             <button
@@ -306,6 +538,73 @@ export default function NavBar({
       {/* เมนูแบบเลื่อนลงสำหรับหน้าจอมือถือ */}
       {mobileOpen && (
         <div className="lg:hidden mx-auto max-w-7xl mt-2 p-4 rounded-2xl bg-[#04182b]/95 backdrop-blur-md border border-cyan-300/35 shadow-[0_10px_25px_rgba(2,12,27,0.75)] text-white">
+          {/* ช่องค้นหาบนมือถือ */}
+          <div className="mb-3">
+            <div
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                color: '#0f172a',
+              }}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl border border-white shadow-sm"
+            >
+              <SearchIcon className="w-4 h-4 text-sky-700 shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ค้นหาบทความ..."
+                aria-label="ค้นหาบทความบนมือถือ"
+                style={{ color: '#0f172a' }}
+                className="w-full bg-transparent text-sm font-medium placeholder:text-slate-500 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="ล้างคำค้นหา"
+                  className="p-0.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition cursor-pointer"
+                >
+                  <CloseSearchIcon className="w-3.5 h-3.5 text-slate-600" />
+                </button>
+              )}
+            </div>
+
+            {hasKeyword && (
+              <div
+                style={liquidGlassDropdownStyle}
+                className="mt-2 max-h-60 overflow-y-auto rounded-2xl p-2"
+              >
+                {matchedPosts.length === 0 ? (
+                  <p className="px-3 py-2 text-xs font-medium text-slate-700">
+                    ไม่พบบทความที่ตรงกับ &ldquo;{searchQuery.trim()}&rdquo;
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {matchedPosts.map((post) => (
+                      <li key={post.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectPost(post.id)}
+                          style={liquidGlassItemStyle}
+                          className="w-full px-3 py-2 rounded-xl text-left hover:bg-sky-50 transition cursor-pointer flex flex-col gap-0.5"
+                        >
+                          <span className="text-xs font-bold text-slate-950 line-clamp-1">
+                            {post.title}
+                          </span>
+                          {(post.description || post.excerpt || post.content) && (
+                            <p className="text-[11px] text-slate-700 line-clamp-1">
+                              {post.description || post.excerpt || post.content}
+                            </p>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
           <ul className="flex flex-col gap-2 text-sm font-medium">
             {navItems.map((item) => {
               const isActive = currentMenu === item.name;
