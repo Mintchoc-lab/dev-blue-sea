@@ -1,40 +1,28 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
-  ArrowRight,
+  AtSign,
   CheckCircle2,
   Eye,
   EyeOff,
   Lock,
   Mail,
-  Sparkles,
   User,
+  UserPlus,
 } from 'lucide-react';
 
 const STORAGE_KEY = 'dev_blue_sea_mock_users';
 
-const DEFAULT_MOCK_USERS = [
-  {
-    name: 'Kento Diver',
-    email: ' diver@devbluesea.io',
-    password: 'password123',
-  },
-  {
-    name: 'Aquarium Reader',
-    email: 'reader@devbluesea.io',
-    password: 'password123',
-  },
-];
-
 function getStoredUsers() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_MOCK_USERS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_MOCK_USERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_MOCK_USERS;
+    return [];
   }
 }
 
@@ -45,93 +33,101 @@ export function SignUpPage({ lampOn = false, onAuthSuccess }) {
 
   const [formData, setFormData] = useState({
     name: '',
+    username: '',
     email: '',
     password: '',
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [submittedUser, setSubmittedUser] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [createdUser, setCreatedUser] = useState(null);
 
   const handleChange = (field) => (e) => {
     const value = e.target.value;
     setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: '' }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+    }
+    if (formError) {
+      setFormError('');
     }
   };
 
-  const validateForm = () => {
-    const nextErrors = {};
+  const handleSubmit = (e) => {
+    e.preventDefault();
     const trimmedName = formData.name.trim();
+    const trimmedUsername = formData.username.trim().replace(/^@+/, '');
     const trimmedEmail = formData.email.trim().toLowerCase();
     const password = formData.password;
+    const nextErrors = {};
 
     if (!trimmedName) {
-      nextErrors.name = 'กรุณากรอกชื่อสำหรับแสดงบนบล็อก';
-    } else if (trimmedName.length < 2) {
-      nextErrors.name = 'ชื่อสำหรับแสดงต้องมีอย่างน้อย 2 ตัวอักษร';
+      nextErrors.name = 'กรุณากรอกชื่อที่แสดง (Display Name)';
+    }
+
+    if (!trimmedUsername) {
+      nextErrors.username = 'กรุณาตั้ง Username ของคุณ';
+    } else if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+      nextErrors.username =
+        'Username ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข จุด (.) ขีดล่าง (_) และขีดกลาง (-)';
     }
 
     if (!trimmedEmail) {
       nextErrors.email = 'กรุณากรอกอีเมล';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       nextErrors.email = 'รูปแบบอีเมลไม่ถูกต้อง (ตัวอย่าง: name@example.com)';
-    } else {
-      const existingUsers = getStoredUsers();
-      const isDuplicate = existingUsers.some(
-        (user) => String(user.email || '').trim().toLowerCase() === trimmedEmail
-      );
-      if (isDuplicate) {
-        nextErrors.email = 'อีเมลนี้ถูกใช้งานแล้ว กรุณาใช้อีเมลอื่นหรือเข้าสู่ระบบ';
-      }
     }
 
     if (!password) {
-      nextErrors.password = 'กรุณากำหนดรหัสผ่าน';
+      nextErrors.password = 'กรุณากรอกรหัสผ่าน';
     } else if (password.length < 6) {
       nextErrors.password = 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
     }
 
-    return {
-      isValid: Object.keys(nextErrors).length === 0,
-      nextErrors,
-      cleanUser: {
-        name: trimmedName,
-        email: trimmedEmail,
-        password,
-      },
-    };
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const { isValid, nextErrors, cleanUser } = validateForm();
-
-    if (!isValid) {
-      setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError('กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วนและถูกต้อง');
       return;
     }
 
-    const currentUsers = getStoredUsers();
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify([...currentUsers, cleanUser])
-      );
-    } catch {
-      // ข้ามเงียบ ๆ หากเบราว์เซอร์จำกัดการเข้าถึง localStorage
+    const existingUsers = getStoredUsers();
+    const isEmailTaken = existingUsers.some(
+      (u) => String(u.email || '').trim().toLowerCase() === trimmedEmail
+    );
+    if (isEmailTaken) {
+      setFieldErrors({ email: 'อีเมลนี้ถูกใช้งานแล้ว' });
+      setFormError('อีเมลนี้มีบัญชีในระบบแล้ว กรุณาใช้อีเมลอื่นหรือเข้าสู่ระบบ');
+      return;
     }
 
-    const publicProfile = {
-      name: cleanUser.name,
-      email: cleanUser.email,
+    const isUsernameTaken = existingUsers.some(
+      (u) =>
+        String(u.username || '').trim().toLowerCase() ===
+        trimmedUsername.toLowerCase()
+    );
+    if (isUsernameTaken) {
+      setFieldErrors({ username: 'Username นี้ถูกใช้งานแล้ว' });
+      setFormError('Username นี้มีผู้ใช้งานแล้ว กรุณาตั้งชื่ออื่น');
+      return;
+    }
+
+    const newUser = {
+      name: trimmedName,
+      username: trimmedUsername,
+      email: trimmedEmail,
+      password,
     };
 
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([...existingUsers, newUser])
+    );
+
     if (typeof onAuthSuccess === 'function') {
-      onAuthSuccess(publicProfile);
+      onAuthSuccess(newUser);
     }
 
-    setSubmittedUser(publicProfile);
+    setCreatedUser(newUser);
   };
 
   const handleContinue = () => {
@@ -163,94 +159,122 @@ export function SignUpPage({ lampOn = false, onAuthSuccess }) {
           lampOn ? 'ring-2 ring-cyan-200/70' : ''
         }`}
       >
-        {submittedUser ? (
-          /* Success State (Requirement #2) */
-          <div className="text-center py-4 space-y-5">
-            <div className="mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center shadow-xs">
+        {createdUser ? (
+          <div className="text-center py-6 space-y-4">
+            <div className="mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8" />
             </div>
-
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-900 border border-sky-200">
-                <Sparkles className="w-3.5 h-3.5 text-sky-700" />
-                <span>Account Created</span>
-              </span>
-
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
-                สมัครสมาชิกสำเร็จแล้ว!
-              </h1>
-
-              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                ยินดีต้อนรับสู่ <strong className="text-slate-950">Dev Blue Sea</strong>{' '}
-                คุณ <strong className="text-slate-950">{submittedUser.name}</strong> (
-                <span className="text-sky-900 font-medium">{submittedUser.email}</span>)
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-white/75 border border-white p-4 text-xs text-slate-700">
-              บัญชีจำลองพร้อมใช้งานสำหรับทดลองฟีเจอร์บนบล็อกและหน้า Log in ถัดไปครับ
-            </div>
-
+            <h1 className="text-2xl font-bold text-slate-950">
+              สมัครสมาชิกสำเร็จแล้ว!
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              ยินดีต้อนรับคุณ{' '}
+              <strong className="text-slate-950">{createdUser.name}</strong> (@
+              {createdUser.username}) สู่ Dev Blue Sea
+            </p>
             <button
               type="button"
               onClick={handleContinue}
-              className="w-full py-3 px-5 rounded-2xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-md transition cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full mt-2 py-3 px-5 rounded-2xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-md transition cursor-pointer"
             >
-              <span>Continue</span>
-              <ArrowRight className="w-4 h-4" />
+              Continue
             </button>
           </div>
         ) : (
-          /* ฟอร์ม Sign Up */
           <div>
             <div className="mb-6">
               <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-900 border border-sky-200 mb-2.5">
-                Dev Blue Sea • Member
+                Dev Blue Sea • New Member
               </span>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight">
                 Sign up
               </h1>
               <p className="text-xs sm:text-sm text-slate-700 mt-1">
-                สร้างบัญชีสำหรับอ่านและโต้ตอบบน Personal Blog
+                สร้างบัญชีสมาชิกเพื่อใช้งาน Personal Blog ของคุณ
               </p>
             </div>
 
+            {formError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2.5 rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-3 text-xs sm:text-sm font-medium text-rose-700"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              {/* ชื่อที่แสดง */}
-              <div>
-                <label
-                  htmlFor="signup-name"
-                  className="block text-xs sm:text-sm font-semibold text-slate-900 mb-1.5"
-                >
-                  Display Name
-                </label>
-                <div
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.82)',
-                    border: errors.name
-                      ? '1.5px solid rgba(225, 29, 72, 0.85)'
-                      : '1px solid rgba(148, 163, 184, 0.45)',
-                  }}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl focus-within:border-sky-600 transition"
-                >
-                  <User className="w-4 h-4 text-sky-700 shrink-0" />
-                  <input
-                    id="signup-name"
-                    type="text"
-                    value={formData.name}
-                    onChange={handleChange('name')}
-                    placeholder="Username"
-                    className="w-full bg-transparent text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none"
-                  />
+              {/* Display Name และ Username */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label
+                    htmlFor="signup-name"
+                    className="block text-xs sm:text-sm font-semibold text-slate-900 mb-1.5"
+                  >
+                    Display Name
+                  </label>
+                  <div
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.82)',
+                      border: fieldErrors.name
+                        ? '1.5px solid rgba(225, 29, 72, 0.85)'
+                        : '1px solid rgba(148, 163, 184, 0.45)',
+                    }}
+                    className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl focus-within:border-sky-600 transition"
+                  >
+                    <User className="w-4 h-4 text-sky-700 shrink-0" />
+                    <input
+                      id="signup-name"
+                      type="text"
+                      value={formData.name}
+                      onChange={handleChange('name')}
+                      placeholder="ชื่อที่แสดง"
+                      className="w-full bg-transparent text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                  {fieldErrors.name && (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600">
+                      {fieldErrors.name}
+                    </p>
+                  )}
                 </div>
-                {errors.name && (
-                  <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
-                    {errors.name}
-                  </p>
-                )}
+
+                <div>
+                  <label
+                    htmlFor="signup-username"
+                    className="block text-xs sm:text-sm font-semibold text-slate-900 mb-1.5"
+                  >
+                    Username
+                  </label>
+                  <div
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.82)',
+                      border: fieldErrors.username
+                        ? '1.5px solid rgba(225, 29, 72, 0.85)'
+                        : '1px solid rgba(148, 163, 184, 0.45)',
+                    }}
+                    className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl focus-within:border-sky-600 transition"
+                  >
+                    <AtSign className="w-4 h-4 text-sky-700 shrink-0" />
+                    <input
+                      id="signup-username"
+                      type="text"
+                      value={formData.username}
+                      onChange={handleChange('username')}
+                      placeholder="ตั้ง username เอง"
+                      className="w-full bg-transparent text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                  {fieldErrors.username && (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600">
+                      {fieldErrors.username}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              {/* อีเมล */}
+              {/* Email */}
               <div>
                 <label
                   htmlFor="signup-email"
@@ -261,7 +285,7 @@ export function SignUpPage({ lampOn = false, onAuthSuccess }) {
                 <div
                   style={{
                     backgroundColor: 'rgba(255, 255, 255, 0.82)',
-                    border: errors.email
+                    border: fieldErrors.email
                       ? '1.5px solid rgba(225, 29, 72, 0.85)'
                       : '1px solid rgba(148, 163, 184, 0.45)',
                   }}
@@ -277,14 +301,14 @@ export function SignUpPage({ lampOn = false, onAuthSuccess }) {
                     className="w-full bg-transparent text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
-                {errors.email && (
-                  <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
-                    {errors.email}
+                {fieldErrors.email && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
+                    {fieldErrors.email}
                   </p>
                 )}
               </div>
 
-              {/* รหัสผ่าน */}
+              {/* Password */}
               <div>
                 <label
                   htmlFor="signup-password"
@@ -295,7 +319,7 @@ export function SignUpPage({ lampOn = false, onAuthSuccess }) {
                 <div
                   style={{
                     backgroundColor: 'rgba(255, 255, 255, 0.82)',
-                    border: errors.password
+                    border: fieldErrors.password
                       ? '1.5px solid rgba(225, 29, 72, 0.85)'
                       : '1px solid rgba(148, 163, 184, 0.45)',
                   }}
@@ -323,18 +347,19 @@ export function SignUpPage({ lampOn = false, onAuthSuccess }) {
                     )}
                   </button>
                 </div>
-                {errors.password && (
-                  <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
-                    {errors.password}
+                {fieldErrors.password && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
+                    {fieldErrors.password}
                   </p>
                 )}
               </div>
 
               <button
                 type="submit"
-                className="w-full mt-2 py-3 px-5 rounded-2xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-md transition cursor-pointer"
+                className="w-full mt-2 py-3 px-5 rounded-2xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-md transition cursor-pointer inline-flex items-center justify-center gap-2"
               >
-                Create account
+                <UserPlus className="w-4 h-4" />
+                <span>Sign up</span>
               </button>
             </form>
 
