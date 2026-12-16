@@ -7,6 +7,8 @@ import ArticleSection from './components/ArticleSection';
 import PostDetailPage from './components/PostDetailPage';
 import SignUpPage from './pages/SignUpPage';
 import LoginPage from './pages/LoginPage';
+import ProfilePage from './pages/ProfilePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import TankfishSection from './components/TankfishSection';
 import AboutSection from './components/AboutSection';
 import GallerySection from './components/GallerySection';
@@ -15,6 +17,7 @@ import SeaBackdrop from './components/SeaBackdrop';
 import BubbleLayer from './components/BubbleLayer';
 import AsciiOceanScene from './components/AsciiOceanScene';
 import DiverFlashlight from './components/DiverFlashlight';
+import { getMemberProfile, saveMemberProfile } from './data/mockMember';
 import { VIEWS, isValidView } from './utils/viewHelpers';
 
 export default function App() {
@@ -22,6 +25,8 @@ export default function App() {
   const [lampOn, setLampOn] = useState(false);
   // สถานะหน้า/มุมมองปัจจุบัน ('home' | 'blog' | 'tankfish' | 'about' | 'gallery')
   const [activeView, setActiveView] = useState(VIEWS.HOME);
+  // เปิดเว็บครั้งแรกให้เป็น null เหมือนเว็บทั่วไป (ยังไม่ล็อกอิน) จนกว่าจะสมัครหรือล็อกอิน
+  const [memberProfile, setMemberProfile] = useState(null);
 
   const navigate = useNavigate();
 
@@ -33,14 +38,38 @@ export default function App() {
     }
   };
 
+  const handleAuthSuccess = (authedUser) => {
+    const saved = getMemberProfile();
+    const updated = saveMemberProfile({
+      name: authedUser?.name || saved.name,
+      username:
+        authedUser?.username !== undefined
+          ? authedUser.username
+          : saved.username,
+      email: authedUser?.email || saved.email,
+      password: authedUser?.password || saved.password,
+    });
+    setMemberProfile(updated);
+  };
+
+  const handleLogout = () => {
+    setMemberProfile(null);
+  };
+
+  const handleProfileUpdate = (updatedProfile) => {
+    setMemberProfile(updatedProfile);
+  };
+
   return (
     <div className="h-dvh overflow-hidden bg-[#021226] text-white flex flex-col">
-      {/* แถบนำทางด้านบน ส่ง lampOn และตัวเปลี่ยนหน้าเข้าไป */}
+      {/* แถบนำทางด้านบน ส่ง lampOn, สถานะสมาชิก และตัวเปลี่ยนหน้าเข้าไป */}
       <NavBar
         lampOn={lampOn}
         setLampOn={setLampOn}
         activeView={activeView}
         onNavigate={handleNavigate}
+        currentUser={memberProfile}
+        onLogout={handleLogout}
       />
 
       {/* พื้นที่เนื้อหาหลักและเลเยอร์บรรยากาศใต้น้ำ */}
@@ -53,15 +82,41 @@ export default function App() {
           <Routes>
             <Route
               path="/posts/:id"
-              element={<PostDetailPage lampOn={lampOn} />}
+              element={
+                <PostDetailPage lampOn={lampOn} currentUser={memberProfile} />
+              }
             />
             <Route
               path="/signup"
-              element={<SignUpPage lampOn={lampOn} />}
+              element={
+                <SignUpPage lampOn={lampOn} onAuthSuccess={handleAuthSuccess} />
+              }
             />
             <Route
               path="/login"
-              element={<LoginPage lampOn={lampOn} />}
+              element={
+                <LoginPage lampOn={lampOn} onAuthSuccess={handleAuthSuccess} />
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProfilePage
+                  lampOn={lampOn}
+                  profile={memberProfile}
+                  onProfileUpdate={handleProfileUpdate}
+                />
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <ResetPasswordPage
+                  lampOn={lampOn}
+                  profile={memberProfile}
+                  onProfileUpdate={handleProfileUpdate}
+                />
+              }
             />
             <Route
               path="*"
