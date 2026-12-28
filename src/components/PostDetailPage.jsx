@@ -139,7 +139,8 @@ export function PostDetailPage({ lampOn = false, currentUser = null }) {
     }, 900);
   };
 
-  const shareUrlEncoded = encodeURIComponent(window.location.href);
+  const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+  const shareUrlEncoded = encodeURIComponent(shareUrl);
   const shareTitleEncoded = encodeURIComponent(post?.title || 'Dev Blue Sea Note');
 
   const hasCredit = Boolean(
@@ -285,13 +286,17 @@ export function PostDetailPage({ lampOn = false, currentUser = null }) {
             </header>
 
             {/* กล่องเนื้อหาหลัก */}
-            {post.content && (
-              <div className="liquid-glass-panel rounded-[22px] p-5 sm:p-7 lg:p-8">
+            <div className="liquid-glass-panel rounded-[22px] p-5 sm:p-7 lg:p-8">
+              {post.content?.trim() ? (
                 <div className="markdown">
                   <ReactMarkdown>{post.content}</ReactMarkdown>
                 </div>
-              </div>
-            )}
+              ) : (
+                <p className="text-sm sm:text-base text-slate-600">
+                  ยังไม่มีเนื้อหาฉบับเต็มสำหรับบทความนี้ครับ
+                </p>
+              )}
+            </div>
 
             {/* แถบ Reaction (Like) + Copy + เมนูแชร์ */}
             <div className="rounded-2xl bg-white/80 backdrop-blur-md text-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm border border-white/90">
@@ -447,7 +452,7 @@ export function PostDetailPage({ lampOn = false, currentUser = null }) {
         </div>
       )}
 
-      {/* Toast แจ้งเตือนเมื่อคัดลอกลิงก์บทความ (เลื่อนขึ้นมาอยู่ด้านบนขวาให้เห็นชัด) */}
+      {/* Toast แจ้งเตือนเมื่อคัดลอกลิงก์บทความ */}
       {toastOpen && (
         <div
           role="status"
