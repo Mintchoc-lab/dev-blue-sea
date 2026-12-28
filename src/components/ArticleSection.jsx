@@ -1,36 +1,110 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Search, Sparkles } from 'lucide-react';
 import { BlogCard } from './BlogCard';
 import { fetchBlogPosts, formatPostDate } from '../utils/blogHelpers';
 
-const categories = ['Highlight', 'Study Plan', 'Aquarium & Art', 'General'];
+const CATEGORIES = ['Highlight', 'Study Plan', 'Aquarium & Art', 'General'];
+const POSTS_PER_PAGE = 6;
+const SEARCH_DEBOUNCE_MS = 250;
 
 export function ArticleSection({ lampOn = false }) {
+  const navigate = useNavigate();
+
   const [activeCategory, setActiveCategory] = useState('Highlight');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [brokenImages, setBrokenImages] = useState({});
 
   const [posts, setPosts] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
+  // State สำหรับ Search Dropdown
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSearchingSuggestions, setIsSearchingSuggestions] = useState(false);
+
+  const requestSeqRef = useRef(0);
+  const suggestionSeqRef = useRef(0);
+
+  // Debounce คำค้นหาและรีเซ็ต pagination ใน callback ของ timer
   useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+
+    const timerId = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPosts([]);
+      setPage(1);
+      setHasMore(true);
+      setBrokenImages({});
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => clearTimeout(timerId);
+  }, [searchQuery]);
+
+  // ดึงหัวข้อสำหรับ Search Dropdown (ค้นจากทุกหมวดหมู่)
+  useEffect(() => {
+    if (!debouncedSearch) return;
+
+    const currentSeq = ++suggestionSeqRef.current;
+    let isCancelled = false;
+
+    const loadSuggestions = async () => {
+      setIsSearchingSuggestions(true);
+      try {
+        const data = await fetchBlogPosts({
+          page: 1,
+          limit: 6,
+          category: 'Highlight',
+          keyword: debouncedSearch,
+        });
+
+        if (isCancelled || currentSeq !== suggestionSeqRef.current) return;
+        setSearchSuggestions(Array.isArray(data?.posts) ? data.posts : []);
+      } catch (error) {
+        if (!isCancelled && currentSeq === suggestionSeqRef.current) {
+          console.error('Error fetching search suggestions:', error);
+          setSearchSuggestions([]);
+        }
+      } finally {
+        if (!isCancelled && currentSeq === suggestionSeqRef.current) {
+          setIsSearchingSuggestions(false);
+        }
+      }
+    };
+
+    loadSuggestions();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [debouncedSearch]);
+
+  // ดึงรายการบทความสำหรับ Grid
+  useEffect(() => {
+    const currentSeq = ++requestSeqRef.current;
     let isCancelled = false;
 
     const loadPosts = async () => {
       setIsLoading(true);
+      setErrorMessage('');
+
       try {
         const data = await fetchBlogPosts({
           page,
-          limit: 6,
+          limit: POSTS_PER_PAGE,
           category: activeCategory,
-          keyword: searchQuery,
+          keyword: debouncedSearch,
         });
 
-        if (isCancelled) return;
+        if (isCancelled || currentSeq !== requestSeqRef.current) return;
 
         const incomingPosts = Array.isArray(data?.posts) ? data.posts : [];
+
         setPosts((prevPosts) => {
           if (page === 1) return incomingPosts;
 
@@ -42,17 +116,27 @@ export function ArticleSection({ lampOn = false }) {
           return [...prevPosts, ...uniqueNewPosts];
         });
 
-        setHasMore(
+        if (
           typeof data?.currentPage === 'number' &&
-            typeof data?.totalPages === 'number' &&
-            data.currentPage < data.totalPages
-        );
+          typeof data?.totalPages === 'number'
+        ) {
+          setHasMore(data.currentPage < data.totalPages);
+        } else if (typeof data?.total === 'number') {
+          setHasMore(page * POSTS_PER_PAGE < data.total);
+        } else {
+          setHasMore(incomingPosts.length === POSTS_PER_PAGE);
+        }
       } catch (error) {
-        if (!isCancelled) {
+        if (!isCancelled && currentSeq === requestSeqRef.current) {
           console.error('Error fetching posts:', error);
+          setErrorMessage('โหลดบทความไม่สำเร็จ ลองใหม่อีกครั้งครับ');
+          if (page === 1) {
+            setPosts([]);
+            setHasMore(false);
+          }
         }
       } finally {
-        if (!isCancelled) {
+        if (!isCancelled && currentSeq === requestSeqRef.current) {
           setIsLoading(false);
         }
       }
@@ -63,7 +147,7 @@ export function ArticleSection({ lampOn = false }) {
     return () => {
       isCancelled = true;
     };
-  }, [page, activeCategory, searchQuery]);
+  }, [page, activeCategory, debouncedSearch]);
 
   const handleCategoryChange = (newCategory) => {
     if (newCategory === activeCategory) return;
@@ -71,13 +155,32 @@ export function ArticleSection({ lampOn = false }) {
     setPosts([]);
     setPage(1);
     setHasMore(true);
+    setBrokenImages({});
   };
 
   const handleSearchChange = (value) => {
     setSearchQuery(value);
-    setPosts([]);
-    setPage(1);
-    setHasMore(true);
+    const trimmed = value.trim();
+    setIsSearchOpen(Boolean(trimmed));
+
+    if (!trimmed) {
+      suggestionSeqRef.current += 1;
+      setSearchSuggestions([]);
+      setIsSearchingSuggestions(false);
+      setDebouncedSearch('');
+      setPosts([]);
+      setPage(1);
+      setHasMore(true);
+      setBrokenImages({});
+    }
+  };
+
+  const handleSelectSuggestion = (postId) => {
+    setIsSearchOpen(false);
+    setSearchQuery('');
+    setSearchSuggestions([]);
+    setDebouncedSearch('');
+    navigate(`/posts/${postId}`);
   };
 
   const handleLoadMore = () => {
@@ -89,6 +192,10 @@ export function ArticleSection({ lampOn = false }) {
   const handleImageError = (key) => {
     setBrokenImages((prev) => ({ ...prev, [key]: true }));
   };
+
+  const trimmedQuery = searchQuery.trim();
+  const showDropdown = isSearchOpen && trimmedQuery.length > 0;
+  const visibleSuggestions = debouncedSearch ? searchSuggestions : [];
 
   return (
     <section
@@ -115,7 +222,7 @@ export function ArticleSection({ lampOn = false }) {
 
         {/* แถบ Filter + Search */}
         <div
-          className={`rounded-2xl p-3.5 sm:p-4 border backdrop-blur-xl transition-all duration-500 mb-6 ${
+          className={`relative z-30 rounded-2xl p-3.5 sm:p-4 border backdrop-blur-xl transition-all duration-500 mb-6 ${
             lampOn
               ? 'bg-cyan-950/35 border-cyan-200/50 shadow-[0_8px_24px_rgba(2,12,27,0.35),inset_0_1px_1px_rgba(255,255,255,0.45)]'
               : 'bg-slate-950/55 border-slate-400/35 shadow-[0_8px_20px_rgba(2,12,27,0.55),inset_0_1px_1px_rgba(255,255,255,0.16)]'
@@ -124,7 +231,7 @@ export function ArticleSection({ lampOn = false }) {
           {/* Desktop */}
           <div className="hidden md:flex items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
-              {categories.map((category) => {
+              {CATEGORIES.map((category) => {
                 const isActive = activeCategory === category;
                 return (
                   <button
@@ -144,7 +251,8 @@ export function ArticleSection({ lampOn = false }) {
               })}
             </div>
 
-            <div className="relative w-64 lg:w-72">
+            {/* Search Box + Dropdown */}
+            <div className="relative w-64 lg:w-80">
               <label htmlFor="article-search-desktop" className="sr-only">
                 Search
               </label>
@@ -153,10 +261,45 @@ export function ArticleSection({ lampOn = false }) {
                 id="article-search-desktop"
                 type="search"
                 value={searchQuery}
+                onFocus={() => setIsSearchOpen(Boolean(searchQuery.trim()))}
+                onBlur={() => setIsSearchOpen(false)}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="ค้นหาโน้ตหรือแผนการเรียน..."
                 className="w-full pl-10 pr-4 py-2 rounded-full text-xs sm:text-sm text-cyan-50 placeholder:text-cyan-200/45 bg-slate-900/50 border border-cyan-200/30 focus:outline-none focus:border-cyan-200/75 transition"
               />
+
+              {showDropdown && (
+                <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-cyan-200/35 shadow-[0_16px_40px_rgba(2,12,27,0.75)] overflow-hidden z-50">
+                  {isSearchingSuggestions ? (
+                    <div className="px-4 py-3 text-xs sm:text-sm text-cyan-100/70">
+                      กำลังค้นหา...
+                    </div>
+                  ) : visibleSuggestions.length > 0 ? (
+                    <ul className="py-1.5 divide-y divide-cyan-200/10 max-h-80 overflow-y-auto">
+                      {visibleSuggestions.map((item) => (
+                        <li key={`suggest-${item.id}`}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectSuggestion(item.id);
+                            }}
+                            className="w-full px-4 py-2.5 text-left hover:bg-cyan-400/20 transition cursor-pointer"
+                          >
+                            <p className="text-xs sm:text-sm font-medium text-cyan-50 line-clamp-2">
+                              {item.title}
+                            </p>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="px-4 py-3 text-xs sm:text-sm text-cyan-100/65">
+                      ไม่พบบทความที่ตรงกับคำค้นหา
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -171,10 +314,45 @@ export function ArticleSection({ lampOn = false }) {
                 id="article-search-mobile"
                 type="search"
                 value={searchQuery}
+                onFocus={() => setIsSearchOpen(Boolean(searchQuery.trim()))}
+                onBlur={() => setIsSearchOpen(false)}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="ค้นหาโน้ตหรือแผนการเรียน..."
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-cyan-50 placeholder:text-cyan-200/45 bg-slate-900/55 border border-cyan-200/30 focus:outline-none focus:border-cyan-200/75 transition"
               />
+
+              {showDropdown && (
+                <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-cyan-200/35 shadow-[0_16px_40px_rgba(2,12,27,0.75)] overflow-hidden z-50">
+                  {isSearchingSuggestions ? (
+                    <div className="px-4 py-3 text-sm text-cyan-100/70">
+                      กำลังค้นหา...
+                    </div>
+                  ) : visibleSuggestions.length > 0 ? (
+                    <ul className="py-1.5 divide-y divide-cyan-200/10 max-h-72 overflow-y-auto">
+                      {visibleSuggestions.map((item) => (
+                        <li key={`suggest-mobile-${item.id}`}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectSuggestion(item.id);
+                            }}
+                            className="w-full px-4 py-2.5 text-left hover:bg-cyan-400/20 transition cursor-pointer"
+                          >
+                            <p className="text-sm font-medium text-cyan-50 line-clamp-2">
+                              {item.title}
+                            </p>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="px-4 py-3 text-sm text-cyan-100/65">
+                      ไม่พบบทความที่ตรงกับคำค้นหา
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div>
@@ -190,7 +368,7 @@ export function ArticleSection({ lampOn = false }) {
                 onChange={(e) => handleCategoryChange(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl text-sm text-cyan-50 bg-slate-900/75 border border-cyan-200/30 focus:outline-none focus:border-cyan-200/75 transition"
               >
-                {categories.map((category) => (
+                {CATEGORIES.map((category) => (
                   <option
                     key={category}
                     value={category}
@@ -208,6 +386,10 @@ export function ArticleSection({ lampOn = false }) {
         {isLoading && posts.length === 0 ? (
           <div className="rounded-2xl border border-cyan-200/25 bg-slate-950/55 p-10 text-center text-sm text-cyan-100/80 backdrop-blur-md">
             Loading...
+          </div>
+        ) : errorMessage && posts.length === 0 ? (
+          <div className="rounded-2xl border border-rose-300/30 bg-slate-950/60 p-8 text-center text-sm text-rose-100/90 backdrop-blur-md">
+            {errorMessage}
           </div>
         ) : posts.length > 0 ? (
           <>
@@ -233,6 +415,12 @@ export function ArticleSection({ lampOn = false }) {
                 );
               })}
             </div>
+
+            {errorMessage && (
+              <p className="mt-4 text-center text-xs text-rose-200/90">
+                {errorMessage}
+              </p>
+            )}
 
             {hasMore && (
               <div className="text-center mt-8">
