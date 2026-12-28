@@ -39,7 +39,7 @@ export const INITIAL_NOTIFICATIONS = [
 export function getMemberProfile() {
   try {
     const raw = window.localStorage.getItem(MEMBER_PROFILE_STORAGE_KEY);
-    if (!raw) return DEFAULT_MEMBER_PROFILE;
+    if (!raw) return { ...DEFAULT_MEMBER_PROFILE };
     const parsed = JSON.parse(raw);
     const cleanedUsername =
       parsed.username === 'aquarium_diver' ? '' : parsed.username || '';
@@ -47,13 +47,14 @@ export function getMemberProfile() {
       ...DEFAULT_MEMBER_PROFILE,
       ...parsed,
       username: cleanedUsername,
+      avatarUrl: parsed.avatarUrl || '',
       avatarScale:
         typeof parsed.avatarScale === 'number' ? parsed.avatarScale : 1,
       avatarPosX: typeof parsed.avatarPosX === 'number' ? parsed.avatarPosX : 0,
       avatarPosY: typeof parsed.avatarPosY === 'number' ? parsed.avatarPosY : 0,
     };
   } catch {
-    return DEFAULT_MEMBER_PROFILE;
+    return { ...DEFAULT_MEMBER_PROFILE };
   }
 }
 
@@ -62,4 +63,21 @@ export function saveMemberProfile(updatedFields) {
   const next = { ...current, ...updatedFields };
   window.localStorage.setItem(MEMBER_PROFILE_STORAGE_KEY, JSON.stringify(next));
   return next;
+}
+
+export function createFreshMemberProfile(newFields = {}) {
+  const fresh = {
+    ...DEFAULT_MEMBER_PROFILE,
+    name: newFields.name || DEFAULT_MEMBER_PROFILE.name,
+    username: newFields.username || '',
+    email: newFields.email || DEFAULT_MEMBER_PROFILE.email,
+    password: newFields.password || DEFAULT_MEMBER_PROFILE.password,
+    bio: '',
+    avatarUrl: '',
+    avatarScale: 1,
+    avatarPosX: 0,
+    avatarPosY: 0,
+  };
+  window.localStorage.setItem(MEMBER_PROFILE_STORAGE_KEY, JSON.stringify(fresh));
+  return fresh;
 }

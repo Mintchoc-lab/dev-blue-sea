@@ -189,7 +189,6 @@ export default function NavBar({
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [memberMenuOpen, setMemberMenuOpen] = useState(false);
-  const [adminToast, setAdminToast] = useState('');
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.unread).length,
@@ -263,12 +262,6 @@ export default function NavBar({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  useEffect(() => {
-    if (!adminToast) return;
-    const timer = setTimeout(() => setAdminToast(''), 2600);
-    return () => clearTimeout(timer);
-  }, [adminToast]);
 
   // กรองบทความจาก title, description/excerpt, content, category และ tag
   const matchedPosts = useMemo(() => {
@@ -375,7 +368,7 @@ export default function NavBar({
   const handleSelectAdminPanel = () => {
     setMemberMenuOpen(false);
     setMobileOpen(false);
-    setAdminToast('Admin panel (mock view) พร้อมใช้งานสำหรับบัญชีสมาชิกครับ');
+    navigate('/admin/articles');
   };
 
   const handleSelectLogout = () => {
@@ -784,181 +777,6 @@ export default function NavBar({
           </button>
         </div>
       </nav>
-
-      {/* Toast แจ้งเตือนเมื่อกด Admin panel */}
-      {adminToast && (
-        <div
-          role="status"
-          className="fixed top-20 right-4 sm:right-6 z-50 rounded-2xl bg-white/95 backdrop-blur-xl text-slate-900 border border-white shadow-xl px-4 py-3 text-xs sm:text-sm font-semibold"
-        >
-          {adminToast}
-        </div>
-      )}
-
-      {/* เมนูแบบเลื่อนลงสำหรับหน้าจอมือถือ */}
-      {mobileOpen && (
-        <div className="lg:hidden mx-auto max-w-7xl mt-2 p-4 rounded-2xl bg-[#04182b]/95 backdrop-blur-md border border-cyan-300/35 shadow-[0_10px_25px_rgba(2,12,27,0.75)] text-white">
-          {/* ช่องค้นหาบนมือถือ */}
-          <div className="mb-3">
-            <div
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                color: '#0f172a',
-              }}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl border border-white shadow-sm"
-            >
-              <SearchIcon className="w-4 h-4 text-sky-700 shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาบทความ..."
-                aria-label="ค้นหาบทความบนมือถือ"
-                style={{ color: '#0f172a' }}
-                className="w-full bg-transparent text-sm font-medium placeholder:text-slate-500 focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="ล้างคำค้นหา"
-                  className="p-0.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition cursor-pointer"
-                >
-                  <CloseSearchIcon className="w-3.5 h-3.5 text-slate-600" />
-                </button>
-              )}
-            </div>
-
-            {hasKeyword && (
-              <div
-                style={liquidGlassDropdownStyle}
-                className="mt-2 max-h-60 overflow-y-auto rounded-2xl p-2"
-              >
-                {matchedPosts.length === 0 ? (
-                  <p className="px-3 py-2 text-xs font-medium text-slate-700">
-                    ไม่พบบทความที่ตรงกับ &ldquo;{searchQuery.trim()}&rdquo;
-                  </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {matchedPosts.map((post) => (
-                      <li key={post.id}>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectPost(post.id)}
-                          style={liquidGlassItemStyle}
-                          className="w-full px-3 py-2 rounded-xl text-left hover:bg-sky-50 transition cursor-pointer flex flex-col gap-0.5"
-                        >
-                          <span className="text-xs font-bold text-slate-950 line-clamp-1">
-                            {post.title}
-                          </span>
-                          {(post.description || post.excerpt || post.content) && (
-                            <p className="text-[11px] text-slate-700 line-clamp-1">
-                              {post.description || post.excerpt || post.content}
-                            </p>
-                          )}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-          </div>
-
-          <ul className="flex flex-col gap-2 text-sm font-medium">
-            {navItems.map((item) => {
-              const isActive = currentMenu === item.name;
-              return (
-                <li key={item.name}>
-                  <a
-                    href={item.href}
-                    onClick={(e) => {
-                      handleSelectItem(e, item);
-                      setMobileOpen(false);
-                    }}
-                    className={`flex items-center justify-between px-4 py-2.5 rounded-xl transition ${
-                      isActive
-                        ? 'bg-cyan-500/25 border border-cyan-300/50 text-white'
-                        : 'text-cyan-100/85 hover:bg-cyan-400/10'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {item.icon}
-                      {item.name}
-                    </span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-
-          {/* เมนูสมาชิกบนมือถือ หรือปุ่ม Login / Sign Up */}
-          {currentUser ? (
-            <div className="mt-3 pt-3 border-t border-cyan-300/25 space-y-1.5">
-              <div className="px-2 pb-1 text-xs text-cyan-200/80">
-                เข้าสู่ระบบในชื่อ <strong className="text-white">{displayUserName}</strong> ({unreadCount} แจ้งเตือนใหม่)
-              </div>
-              <button
-                type="button"
-                onClick={handleSelectProfile}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-cyan-50 bg-cyan-950/50 hover:bg-cyan-400/20 border border-cyan-300/30 transition cursor-pointer"
-              >
-                <User className="w-4 h-4 text-cyan-300" />
-                <span>Profile</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSelectResetPassword}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-cyan-50 bg-cyan-950/50 hover:bg-cyan-400/20 border border-cyan-300/30 transition cursor-pointer"
-              >
-                <KeyRound className="w-4 h-4 text-cyan-300" />
-                <span>Reset password</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSelectAdminPanel}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-cyan-50 bg-cyan-950/50 hover:bg-cyan-400/20 border border-cyan-300/30 transition cursor-pointer"
-              >
-                <Shield className="w-4 h-4 text-cyan-300" />
-                <span>Admin panel</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSelectLogout}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-200 bg-rose-950/40 hover:bg-rose-900/50 border border-rose-400/30 transition cursor-pointer"
-              >
-                <LogOut className="w-4 h-4 text-rose-300" />
-                <span>Log out</span>
-              </button>
-            </div>
-          ) : (
-            <div className="mt-3 pt-3 border-t border-cyan-300/25 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  navigate('/login');
-                  setMobileOpen(false);
-                }}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-cyan-50 bg-linear-to-b from-cyan-500/20 to-sky-900/30 hover:from-cyan-400/30 hover:to-sky-700/35 border border-cyan-300/40 shadow-[inset_0_1px_1px_rgba(165,243,252,0.25)] transition cursor-pointer"
-              >
-                <UserIcon />
-                <span>Login</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  navigate('/signup');
-                  setMobileOpen(false);
-                }}
-                className="flex items-center justify-center px-3.5 py-2.5 rounded-xl text-sm font-semibold text-white bg-linear-to-b from-cyan-400/45 to-sky-600/55 hover:from-cyan-300/55 hover:to-sky-500/65 border border-cyan-200/65 shadow-[0_0_14px_rgba(34,211,238,0.28),inset_0_1px_1px_rgba(255,255,255,0.4)] transition cursor-pointer"
-              >
-                Sign Up
-              </button>
-            </div>
-          )}
-        </div>
-      )}
     </header>
   );
 }

@@ -14,10 +14,26 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import MemberLayout from '../components/MemberLayout';
-import { getMemberProfile, saveMemberProfile } from '../data/mockMember';
+import { DEFAULT_MEMBER_PROFILE, saveMemberProfile } from '../data/mockMember';
 
 const LEGACY_DEFAULT_BIO =
   'Frontend developer exploring React, Tailwind CSS, and deep-sea UI design.';
+
+function normalizeProfileState(sourceProfile) {
+  const base = sourceProfile || DEFAULT_MEMBER_PROFILE;
+  const cleanedBio = base.bio === LEGACY_DEFAULT_BIO ? '' : base.bio || '';
+
+  return {
+    name: base.name || '',
+    username: base.username || '',
+    email: base.email || '',
+    bio: cleanedBio,
+    avatarUrl: base.avatarUrl || '',
+    avatarScale: typeof base.avatarScale === 'number' ? base.avatarScale : 1,
+    avatarPosX: typeof base.avatarPosX === 'number' ? base.avatarPosX : 0,
+    avatarPosY: typeof base.avatarPosY === 'number' ? base.avatarPosY : 0,
+  };
+}
 
 function AvatarPreviewCircle({
   avatarUrl,
@@ -65,32 +81,13 @@ function AvatarPreviewCircle({
 }
 
 export function ProfilePage({ lampOn = false, profile, onProfileUpdate }) {
-  const initialProfile = profile || getMemberProfile();
+  const initialProfile = profile || DEFAULT_MEMBER_PROFILE;
   const fileInputRef = useRef(null);
   const dragStateRef = useRef(null);
 
-  const initialBio =
-    initialProfile.bio === LEGACY_DEFAULT_BIO ? '' : initialProfile.bio || '';
-
-  const [formData, setFormData] = useState({
-    name: initialProfile.name || '',
-    username: initialProfile.username || '',
-    email: initialProfile.email || '',
-    bio: initialBio,
-    avatarUrl: initialProfile.avatarUrl || '',
-    avatarScale:
-      typeof initialProfile.avatarScale === 'number'
-        ? initialProfile.avatarScale
-        : 1,
-    avatarPosX:
-      typeof initialProfile.avatarPosX === 'number'
-        ? initialProfile.avatarPosX
-        : 0,
-    avatarPosY:
-      typeof initialProfile.avatarPosY === 'number'
-        ? initialProfile.avatarPosY
-        : 0,
-  });
+  const [formData, setFormData] = useState(() =>
+    normalizeProfileState(initialProfile)
+  );
   const [fieldErrors, setFieldErrors] = useState({});
   const [uploadError, setUploadError] = useState('');
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('');
@@ -179,8 +176,14 @@ export function ProfilePage({ lampOn = false, profile, onProfileUpdate }) {
     if (!dragStateRef.current) return;
     const dx = ((e.clientX - dragStateRef.current.startX) / 96) * 100;
     const dy = ((e.clientY - dragStateRef.current.startY) / 96) * 100;
-    const nextX = Math.max(-45, Math.min(45, Math.round(dragStateRef.current.originX + dx)));
-    const nextY = Math.max(-45, Math.min(45, Math.round(dragStateRef.current.originY + dy)));
+    const nextX = Math.max(
+      -45,
+      Math.min(45, Math.round(dragStateRef.current.originX + dx))
+    );
+    const nextY = Math.max(
+      -45,
+      Math.min(45, Math.round(dragStateRef.current.originY + dy))
+    );
     setFormData((prev) => ({
       ...prev,
       avatarPosX: nextX,
